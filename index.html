@@ -1,0 +1,1862 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CTT ANALYZER SMA - Aplikasi Analisis Butir Soal Teori Tes Klasik</title>
+    <!-- Tailwind CSS untuk lapisan visual modern dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eff6ff', 100: '#dbeafe', 200: '#bfdbfe', 500: '#3b82f6',
+                            600: '#2563eb', 700: '#1d4ed8', 800: '#1e40af', 900: '#1e3a8a'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: #fff !important; font-size: 11pt; color: #000; }
+            .page-break { page-break-before: always; }
+            .card-box { border: 1px solid #ccc !important; box-shadow: none !important; }
+        }
+        .print-only { display: none; }
+        .tab-active { border-bottom: 3px solid #2563eb; color: #2563eb; font-weight: 600; }
+        /* Custom scrollbar untuk tabel matriks */
+        .matrix-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+        .matrix-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        
+        /* Styling khusus tampilan rumus matematika agar presisi seperti buku teks */
+        .math-formula {
+            font-family: 'Cambria Math', 'Times New Roman', Times, serif;
+            font-size: 0.95rem;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 0.25rem 0.6rem;
+            border-radius: 0.5rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            color: #1e293b;
+        }
+        .math-frac {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            vertical-align: middle;
+            line-height: 1.1;
+            margin: 0 0.2rem;
+            font-size: 0.85em;
+        }
+        .math-num {
+            border-bottom: 1px solid #334155;
+            padding: 0 0.25rem 0.1rem 0.25rem;
+        }
+        .math-den {
+            padding: 0.1rem 0.25rem 0 0.25rem;
+        }
+        .math-overline {
+            text-decoration: overline;
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col font-sans text-slate-800 antialiased">
+
+    <!-- Header Utama -->
+    <header class="bg-brand-900 text-white shadow-md no-print">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center space-x-3.5">
+                <div class="bg-brand-600 p-2.5 rounded-xl text-white font-extrabold text-xl shadow-inner border border-brand-400/30">
+                    CTT
+                </div>
+                <div>
+                    <h1 class="text-lg font-extrabold tracking-wide leading-tight">CTT ANALYZER SMA</h1>
+                    <p class="text-[11px] font-bold tracking-widest text-amber-300 mt-0.5">©LENNI TAMBUN 2025</p>
+                    <p class="text-xs text-brand-200 mt-0.5">Aplikasi Analisis Butir Soal Offline Berbasis Classical Test Theory</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <span id="offline-status" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+                    <span class="w-2 h-2 mr-1.5 bg-emerald-400 rounded-full animate-pulse"></span> Modul Offline Aktif
+                </span>
+                <button onclick="runMathematicalTestSuite()" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow transition">
+                    🧪 Uji Akurasi Algoritma
+                </button>
+                <button onclick="exportProjectJSON()" class="bg-brand-700 hover:bg-brand-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold border border-brand-500 transition">
+                    💾 Cadangkan (JSON)
+                </button>
+                <label class="bg-brand-700 hover:bg-brand-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold border border-brand-500 cursor-pointer transition">
+                    📂 Pulihkan
+                    <input type="file" id="import-json-file" accept=".json" class="hidden" onchange="importProjectJSON(event)">
+                </label>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-white border-b border-slate-200 no-print sticky top-0 z-20 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 flex space-x-1 overflow-x-auto whitespace-nowrap text-sm font-medium">
+            <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-3 px-4 tab-active">📊 Dashboard</button>
+            <button onclick="switchTab('identitas')" id="tab-identitas" class="py-3 px-4 text-slate-600 hover:text-brand-600">📝 Identitas & Pengaturan</button>
+            <button onclick="switchTab('input-data')" id="tab-input-data" class="py-3 px-4 text-slate-600 hover:text-brand-600">📥 Data Peserta & Respon</button>
+            <button onclick="switchTab('kesukaran')" id="tab-kesukaran" class="py-3 px-4 text-slate-600 hover:text-brand-600">📉 Tingkat Kesukaran</button>
+            <button onclick="switchTab('pembeda')" id="tab-pembeda" class="py-3 px-4 text-slate-600 hover:text-brand-600">⚖️ Daya Pembeda</button>
+            <button onclick="switchTab('distraktor')" id="tab-distraktor" class="py-3 px-4 text-slate-600 hover:text-brand-600">🎯 Pengecoh (PG)</button>
+            <button onclick="switchTab('reliabilitas')" id="tab-reliabilitas" class="py-3 px-4 text-slate-600 hover:text-brand-600">🔒 Reliabilitas</button>
+            <button onclick="switchTab('statistik')" id="tab-statistik" class="py-3 px-4 text-slate-600 hover:text-brand-600">📈 Hasil Belajar</button>
+            <button onclick="switchTab('validitas-isi')" id="tab-validitas-isi" class="py-3 px-4 text-slate-600 hover:text-brand-600">📋 Validitas Isi (Aiken)</button>
+            <button onclick="switchTab('rekomendasi')" id="tab-rekomendasi" class="py-3 px-4 text-slate-600 hover:text-brand-600">💡 Rekomendasi</button>
+            <button onclick="switchTab('laporan')" id="tab-laporan" class="py-3 px-4 text-slate-600 hover:text-brand-600">🖨️ Laporan Akademik</button>
+            <button onclick="switchTab('instrumen-rd')" id="tab-instrumen-rd" class="py-3 px-4 text-slate-600 hover:text-brand-600">🎓 Instrumen R&D</button>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
+
+        <!-- Banner Alert Notifikasi Global -->
+        <div id="notification-banner" class="hidden p-4 rounded-xl border flex items-center justify-between text-sm transition-all shadow-sm">
+            <span id="notification-text"></span>
+            <button onclick="closeNotification()" class="font-bold text-lg leading-none">&times;</button>
+        </div>
+
+        <!-- VIEW: DASHBOARD -->
+        <section id="view-dashboard" class="space-y-6">
+            <!-- Banner Header Dashboard Dinamis -->
+            <div class="bg-gradient-to-r from-brand-800 to-brand-600 text-white rounded-2xl p-6 shadow-lg">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-full bg-white/15 text-brand-100 text-[11px] font-semibold mb-2" id="dash-jenis-badge">Sumatif Tengah Semester (STS)</span>
+                        <h2 class="text-2xl font-bold" id="dash-matpel-title">Analisis Asesmen: Fisika Evaluatif</h2>
+                        <p class="text-brand-100 text-sm mt-1" id="dash-sekolah-sub">SMA Negeri 1 Akademika • Kelas XI MIPA 1 • Semester Ganjil / 2026-2027</p>
+                        <p class="text-brand-200 text-xs mt-1" id="dash-guru-sub">Guru Pengampu: Dr. M. Rahmad, M.Pd. • KKTP: 75</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="loadSampleData()" class="bg-white/15 hover:bg-white/25 text-white border border-white/30 px-4 py-2 rounded-xl text-xs font-semibold backdrop-blur transition">
+                            🎲 Muat Contoh Data CTT
+                        </button>
+                        <button onclick="openResetModal()" class="bg-rose-500/90 hover:bg-rose-600 text-white px-4 py-2 rounded-xl text-xs font-semibold shadow transition">
+                            🗑️ Reset Semua Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Pengisian Cepat Data Sekolah di Dashboard -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex flex-wrap justify-between items-center border-b border-slate-100 pb-3 gap-2">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            🏫 Pengaturan Cepat Data Sekolah & Identitas Asesmen
+                        </h3>
+                        <p class="text-xs text-slate-500">Ubah informasi di bawah ini agar sesuai dengan identitas sekolah Anda. Perubahan otomatis tersinkronisasi ke seluruh laporan.</p>
+                    </div>
+                    <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                        ✓ Sinkronisasi Otomatis
+                    </span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nama Sekolah / Instansi</label>
+                        <input type="text" id="dash-input-sekolah" oninput="syncMetadataFromDashboard()" placeholder="Contoh: SMA Negeri 1 Medan" class="w-full border rounded-xl p-2 text-xs border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nama Guru / Evaluator</label>
+                        <input type="text" id="dash-input-guru" oninput="syncMetadataFromDashboard()" placeholder="Nama lengkap & gelar" class="w-full border rounded-xl p-2 text-xs border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Mata Pelajaran</label>
+                        <input type="text" id="dash-input-matpel" oninput="syncMetadataFromDashboard()" placeholder="Contoh: Matematika / Fisika" class="w-full border rounded-xl p-2 text-xs border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Kelas / Rombel</label>
+                        <input type="text" id="dash-input-kelas" oninput="syncMetadataFromDashboard()" placeholder="Contoh: XI IPA 1" class="w-full border rounded-xl p-2 text-xs border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Semester / Tahun Pelajaran</label>
+                        <input type="text" id="dash-input-semester" oninput="syncMetadataFromDashboard()" placeholder="Contoh: Ganjil / 2025-2026" class="w-full border rounded-xl p-2 text-xs border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Jenis Asesmen</label>
+                        <select id="dash-input-jenis" onchange="syncMetadataFromDashboard()" class="w-full border rounded-xl p-2 text-xs border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                            <option value="Formatif">Formatif / Diagnostik</option>
+                            <option value="STS">Sumatif Tengah Semester (STS)</option>
+                            <option value="SAS">Sumatif Akhir Semester (SAS)</option>
+                            <option value="Ujian Sekolah">Ujian Sekolah / Asesmen Akhir</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nilai KKTP (0 - 100)</label>
+                        <input type="number" id="dash-input-kktp" min="0" max="100" oninput="syncMetadataFromDashboard()" class="w-full border rounded-xl p-2 text-xs border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nama Kepala Sekolah (Laporan)</label>
+                        <input type="text" id="dash-input-kepsek" oninput="syncMetadataFromDashboard()" placeholder="Nama Kepala Sekolah" class="w-full border rounded-xl p-2 text-xs border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Summary Metric Cards -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Peserta Valid</p>
+                    <p class="text-3xl font-extrabold text-slate-800 mt-1" id="card-n-peserta">0</p>
+                    <span class="text-xs text-slate-500">Siswa teranalisis</span>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Jumlah Butir Soal</p>
+                    <p class="text-3xl font-extrabold text-brand-600 mt-1" id="card-n-butir">0</p>
+                    <span class="text-xs text-slate-500" id="card-tipe-soal-desc">PG / Uraian</span>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Rata-rata Nilai</p>
+                    <p class="text-3xl font-extrabold text-emerald-600 mt-1" id="card-mean-nilai">0.00</p>
+                    <span class="text-xs text-slate-500" id="card-kktp-pass">Ketuntasan: 0%</span>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Reliabilitas Tes</p>
+                    <p class="text-3xl font-extrabold text-indigo-600 mt-1" id="card-reliabilitas">0.00</p>
+                    <span class="text-xs text-slate-500" id="card-reliabilitas-kat">Belum dihitung</span>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Visualizing Kesukaran -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-sm mb-4">Distribusi Tingkat Kesukaran Soal</h3>
+                    <div id="chart-kesukaran-container" class="h-52 flex items-end justify-around border-b border-slate-200 pb-2 px-4 gap-2">
+                        <!-- Rendered via Pure HTML JS -->
+                    </div>
+                    <div class="flex justify-around text-xs text-slate-500 mt-3 font-medium">
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 bg-rose-400 rounded-sm"></span> Sukar</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 bg-emerald-400 rounded-sm"></span> Sedang</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 bg-sky-400 rounded-sm"></span> Mudah</span>
+                    </div>
+                </div>
+
+                <!-- Visualizing Daya Pembeda -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-sm mb-4">Distribusi Daya Pembeda (Indeks D)</h3>
+                    <div id="chart-pembeda-container" class="h-52 flex items-end justify-around border-b border-slate-200 pb-2 px-4 gap-2">
+                        <!-- Rendered via Pure HTML JS -->
+                    </div>
+                    <div class="flex justify-around text-xs text-slate-500 mt-3 font-medium">
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 bg-rose-500 rounded-sm"></span> Buruk (&lt;0.2)</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 bg-amber-400 rounded-sm"></span> Cukup (0.2-0.3)</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 bg-emerald-500 rounded-sm"></span> Baik (&ge;0.3)</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: IDENTITAS DAN PENGATURAN -->
+        <section id="view-identitas" class="hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                <div class="border-b border-slate-200 pb-3">
+                    <h2 class="text-lg font-bold text-slate-800">Modul 1 — Identitas Tes & Spesifikasi Asesmen Lengkap</h2>
+                    <p class="text-xs text-slate-500">Isi data identitas sekolah, pejabat penandatangan, dan informasi tes secara rinci sebagai dasar laporan akademik.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nama Sekolah / Instansi</label>
+                        <input type="text" id="meta-sekolah" oninput="syncMetadataFromIdentitas()" class="w-full border rounded-xl p-2.5 text-sm border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nama Guru / Evaluator</label>
+                        <input type="text" id="meta-guru" oninput="syncMetadataFromIdentitas()" class="w-full border rounded-xl p-2.5 text-sm border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">NIP Guru / Evaluator</label>
+                        <input type="text" id="meta-nip-guru" oninput="syncMetadataFromIdentitas()" class="w-full border rounded-xl p-2.5 text-sm border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nama Kepala Sekolah</label>
+                        <input type="text" id="meta-kepsek" oninput="syncMetadataFromIdentitas()" class="w-full border rounded-xl p-2.5 text-sm border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">NIP Kepala Sekolah</label>
+                        <input type="text" id="meta-nip-kepsek" oninput="syncMetadataFromIdentitas()" class="w-full border rounded-xl p-2.5 text-sm border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Kota / Kabupaten</label>
+                        <input type="text" id="meta-kota" oninput="syncMetadataFromIdentitas()" class="w-full border rounded-xl p-2.5 text-sm border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Mata Pelajaran</label>
+                        <input type="text" id="meta-matpel" oninput="syncMetadataFromIdentitas()" class="w-full border rounded-xl p-2.5 text-sm border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Kelas / Rombel</label>
+                        <input type="text" id="meta-kelas" oninput="syncMetadataFromIdentitas()" class="w-full border rounded-xl p-2.5 text-sm border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Semester / TP</label>
+                        <input type="text" id="meta-semester" oninput="syncMetadataFromIdentitas()" class="w-full border rounded-xl p-2.5 text-sm border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Jenis Asesmen</label>
+                        <select id="meta-jenis" onchange="syncMetadataFromIdentitas()" class="w-full border rounded-xl p-2.5 text-sm border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                            <option value="Formatif">Formatif / Diagnostik</option>
+                            <option value="STS">Sumatif Tengah Semester (STS)</option>
+                            <option value="SAS">Sumatif Akhir Semester (SAS)</option>
+                            <option value="Ujian Sekolah">Ujian Sekolah / Asesmen Akhir</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">KKTP (Kriteria Ketuntasan)</label>
+                        <input type="number" id="meta-kktp" oninput="syncMetadataFromIdentitas()" class="w-full border rounded-xl p-2.5 text-sm border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tanggal Pelaksanaan</label>
+                        <input type="date" id="meta-tanggal" onchange="syncMetadataFromIdentitas()" class="w-full border rounded-xl p-2.5 text-sm border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Bentuk Soal Utama</label>
+                        <select id="meta-bentuk" onchange="handleBentukSoalChange()" class="w-full border rounded-xl p-2.5 text-sm border-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                            <option value="PG" selected>Pilihan Ganda Dikotomis (5 Opsi: A-E)</option>
+                            <option value="URAAN">Soal Uraian / Politomis (Skor Bertingkat)</option>
+                            <option value="CAMPURAN">Campuran (PG + Uraian)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modul 2 Pengaturan Kunci dan Penskoran -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                <div class="border-b border-slate-200 pb-3 flex justify-between items-center">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Modul 2 — Pengaturan Kunci Jawaban & Bobot Soal</h2>
+                        <p class="text-xs text-slate-500">Tentukan kunci jawaban, bobot butir, serta opsi metodologis CTT.</p>
+                    </div>
+                    <button onclick="updateQuestionCountFromUI()" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-xl text-xs font-semibold shadow">
+                        🔄 Perbarui Jumlah & Bobot
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Jumlah Butir Soal (k)</label>
+                        <input type="number" id="cfg-jumlah-soal" min="1" max="100" class="w-full border rounded-xl p-2.5 text-sm border-slate-300" value="10">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Metode Kelompok Atas/Bawah</label>
+                        <select id="cfg-pembeda-method" onchange="updatePembedaMethod(this.value)" class="w-full border rounded-xl p-2.5 text-sm border-slate-300">
+                            <option value="27" selected>27% Atas vs 27% Bawah (Kelley, 1939)</option>
+                            <option value="33">33% Atas vs 33% Bawah (Alternatif)</option>
+                            <option value="50">50% Median Split (2 Kelompok Seimbang)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Ambang Pengecoh Kritis (%)</label>
+                        <input type="number" id="cfg-distractor-threshold" min="1" max="20" onchange="updateDistractorThreshold(this.value)" class="w-full border rounded-xl p-2.5 text-sm border-slate-300" value="5">
+                    </div>
+                </div>
+
+                <!-- Matrix Key & Weight Table -->
+                <div class="overflow-x-auto matrix-scroll border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-100 border-b border-slate-200 text-slate-700 font-bold">
+                                <th class="p-2 text-center">Butir</th>
+                                <th class="p-2">Tipe Soal</th>
+                                <th class="p-2">Kunci / Skor Maks</th>
+                                <th class="p-2">Bobot Soal</th>
+                                <th class="p-2">Keterangan Indikator</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-key-weights">
+                            <!-- Populated dynamically via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: INPUT DATA PESERTA -->
+        <section id="view-input-data" class="hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Modul 3 — Input Matriks Data Respon Peserta Didik</h2>
+                        <p class="text-xs text-slate-500">Masukkan jawaban PG (A-E) atau skor uraian. ID bersifat unik, Nama dapat disamarkan.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="addStudentRow()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow">
+                            ➕ Tambah Siswa
+                        </button>
+                        <button onclick="downloadCSVTemplate()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border px-3 py-1.5 rounded-xl text-xs font-semibold">
+                            📥 Unduh Template CSV
+                        </button>
+                        <label class="bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer shadow">
+                            📤 Impor CSV
+                            <input type="file" id="import-csv-file" accept=".csv" class="hidden" onchange="importCSVData(event)">
+                        </label>
+                        <button onclick="exportCSVData()" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow">
+                            💾 Ekspor CSV
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Text Area Quick Paste Modal / Accordion -->
+                <details class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
+                    <summary class="font-bold text-brand-700 cursor-pointer">📋 Tempel Langsung (Paste) Data dari Excel / Spreadsheet</summary>
+                    <div class="mt-3 space-y-2">
+                        <p class="text-slate-600">Format: <code class="bg-slate-200 px-1 rounded">ID_Peserta [TAB] Nama [TAB] Respon1 [TAB] Respon2 ...</code> (satu baris per siswa)</p>
+                        <textarea id="paste-matrix-input" rows="4" class="w-full p-2 border border-slate-300 rounded-lg font-mono text-xs focus:ring-2 focus:ring-brand-500" placeholder="S01	Ahmad	A	B	C	D	E..."></textarea>
+                        <button onclick="processPastedMatrix()" class="bg-brand-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-brand-700">Proses & Gantikan Matriks</button>
+                    </div>
+                </details>
+
+                <!-- Responsive Student Response Matrix Table -->
+                <div class="overflow-x-auto matrix-scroll border border-slate-200 rounded-xl max-h-[500px]">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="sticky top-0 bg-slate-100 z-10 border-b border-slate-200 font-bold text-slate-700">
+                            <tr id="matrix-header-row">
+                                <th class="p-2.5 w-12 text-center">#</th>
+                                <th class="p-2.5 min-w-[100px]">ID Peserta</th>
+                                <th class="p-2.5 min-w-[160px]">Nama Peserta</th>
+                                <th class="p-2.5 text-center min-w-[80px]">Skor Total</th>
+                                <th class="p-2.5 text-center min-w-[80px]">Nilai (%)</th>
+                                <th class="p-2.5 text-center w-16">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="matrix-body" class="divide-y divide-slate-200 bg-white">
+                            <!-- Populated dynamically via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: TINGKAT KESUKARAN -->
+        <section id="view-kesukaran" class="hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="border-b border-slate-200 pb-3 space-y-2">
+                    <h2 class="text-lg font-bold text-slate-800">Modul 4 — Analisis Tingkat Kesukaran (p-value / Indeks p)</h2>
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                        <span class="math-formula">
+                            <strong>Soal Dikotomis:</strong> &nbsp; <i>p</i> = 
+                            <span class="math-frac">
+                                <span class="math-num"><i>R</i></span>
+                                <span class="math-den"><i>N</i></span>
+                            </span>
+                            &nbsp;(Proporsi Benar)
+                        </span>
+                        <span class="math-formula">
+                            <strong>Soal Politomis:</strong> &nbsp; <i>p</i> = 
+                            <span class="math-frac">
+                                <span class="math-num"><span class="math-overline"><i>X</i></span></span>
+                                <span class="math-den"><i>X</i><sub>maks</sub></span>
+                            </span>
+                            &nbsp;(Proporsi Skor Rata-rata vs Maksimum)
+                        </span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-100 border-b border-slate-200 font-bold text-slate-700">
+                                <th class="p-3 text-center">No Soal</th>
+                                <th class="p-3">Tipe</th>
+                                <th class="p-3 text-center">Jumlah Respon Valid (N)</th>
+                                <th class="p-3 text-center">Total Skor / Benar (R)</th>
+                                <th class="p-3 text-center">Indeks Kesukaran (p)</th>
+                                <th class="p-3 text-center">Kategori CTT</th>
+                                <th class="p-3">Interpretasi & Rekomendasi Pedagogis</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-kesukaran" class="divide-y divide-slate-200">
+                            <!-- Dynamic Content -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: DAYA PEMBEDA -->
+        <section id="view-pembeda" class="hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="border-b border-slate-200 pb-3 space-y-2">
+                    <h2 class="text-lg font-bold text-slate-800">Modul 5 — Analisis Daya Pembeda Soal</h2>
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                        <span class="math-formula">
+                            <strong>Indeks Diskriminasi:</strong> &nbsp; <i>D</i> = <i>P</i><sub>A</sub> &minus; <i>P</i><sub>B</sub> &nbsp;(Kelompok Atas &minus; Kelompok Bawah)
+                        </span>
+                        <span class="math-formula">
+                            <strong>Korelasi Terkoreksi:</strong> &nbsp; <i>r</i><sub><i>i</i>(<i>T</i>&minus;<i>i</i>)</sub> &nbsp;(Corrected Item-Total Correlation)
+                        </span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-100 border-b border-slate-200 font-bold text-slate-700">
+                                <th class="p-3 text-center">No Soal</th>
+                                <th class="p-3 text-center">Proporsi Atas (P<sub>A</sub>)</th>
+                                <th class="p-3 text-center">Proporsi Bawah (P<sub>B</sub>)</th>
+                                <th class="p-3 text-center">Indeks D</th>
+                                <th class="p-3 text-center">Kategori D</th>
+                                <th class="p-3 text-center">Korelasi Terkoreksi r<sub>i(T&minus;i)</sub></th>
+                                <th class="p-3">Status Kelayakan Psikometrik</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-pembeda" class="divide-y divide-slate-200">
+                            <!-- Dynamic Content -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: ANALISIS DISTRAKTOR -->
+        <section id="view-distraktor" class="hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="border-b border-slate-200 pb-3">
+                    <h2 class="text-lg font-bold text-slate-800">Modul 6 — Efektivitas Pengecoh / Distractor Analysis (Pilihan Ganda)</h2>
+                    <p class="text-xs text-slate-500 mt-1">Distraktor dinyatakan berfungsi baik jika dipilih &ge; 5% peserta dan lebih banyak dipilih oleh kelompok bawah daripada kelompok atas.</p>
+                </div>
+                <div id="distractor-cards-container" class="space-y-4">
+                    <!-- Dynamic rendering of distractor cards per item -->
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: RELIABILITAS -->
+        <section id="view-reliabilitas" class="hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                <div class="border-b border-slate-200 pb-3 space-y-2">
+                    <h2 class="text-lg font-bold text-slate-800">Modul 7 — Analisis Reliabilitas Konsistensi Internal</h2>
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                        <span class="math-formula">
+                            <strong>Formula KR-20:</strong> &nbsp; <i>r</i><sub>11</sub> = 
+                            <span class="math-frac">
+                                <span class="math-num"><i>k</i></span>
+                                <span class="math-den"><i>k</i> &minus; 1</span>
+                            </span>
+                            &times;
+                            <span class="math-frac">
+                                <span class="math-num">&sigma;<sub>T</sub><sup>2</sup> &minus; &sum;<i>pq</i></span>
+                                <span class="math-den">&sigma;<sub>T</sub><sup>2</sup></span>
+                            </span>
+                        </span>
+                        <span class="math-formula">
+                            <strong>Cronbach’s Alpha (&alpha;):</strong> &nbsp; &alpha; = 
+                            <span class="math-frac">
+                                <span class="math-num"><i>k</i></span>
+                                <span class="math-den"><i>k</i> &minus; 1</span>
+                            </span>
+                            &times;
+                            <span>
+                                (1 &minus; 
+                                <span class="math-frac">
+                                    <span class="math-num">&sum;&sigma;<sub><i>i</i></sub><sup>2</sup></span>
+                                    <span class="math-den">&sigma;<sub>T</sub><sup>2</sup></span>
+                                </span>)
+                            </span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Formulasi & Hasil Utama -->
+                    <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
+                        <h3 class="font-bold text-sm text-slate-800 border-b pb-2">Koefisien Reliabilitas Terhitung</h3>
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center bg-white p-3 rounded-xl border">
+                                <span class="font-semibold text-xs">Koefisien KR-20 (Dikotomis):</span>
+                                <span class="text-lg font-bold text-brand-700" id="rel-kr20-val">0.000</span>
+                            </div>
+                            <div class="flex justify-between items-center bg-white p-3 rounded-xl border">
+                                <span class="font-semibold text-xs">Cronbach’s Alpha (&alpha; Politomis/Komposit):</span>
+                                <span class="text-lg font-bold text-indigo-700" id="rel-alpha-val">0.000</span>
+                            </div>
+                            <div class="flex justify-between items-center bg-white p-3 rounded-xl border">
+                                <span class="font-semibold text-xs">Kategori Interpretasi Reliabilitas:</span>
+                                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800" id="rel-category-badge">Tinggi</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detail Parameter Statistik -->
+                    <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-2 text-xs">
+                        <h3 class="font-bold text-sm text-slate-800 border-b pb-2">Parameter Perhitungan Estimasi</h3>
+                        <div class="flex justify-between py-1.5 border-b">
+                            <span class="text-slate-600">Jumlah Butir Dikaji (<i>k</i>):</span>
+                            <span class="font-bold" id="rel-k-items">0</span>
+                        </div>
+                        <div class="flex justify-between py-1.5 border-b">
+                            <span class="text-slate-600">Jumlah Sampel Valid (<i>N</i>):</span>
+                            <span class="font-bold" id="rel-n-samples">0</span>
+                        </div>
+                        <div class="flex justify-between py-1.5 border-b">
+                            <span class="text-slate-600">Total Varians Butir (&sum;&sigma;<sub><i>i</i></sub><sup>2</sup>):</span>
+                            <span class="font-bold" id="rel-sum-var">0.0000</span>
+                        </div>
+                        <div class="flex justify-between py-1.5 border-b">
+                            <span class="text-slate-600">Jumlah Proporsi Dikotomis (&sum;<i>pq</i>):</span>
+                            <span class="font-bold" id="rel-sum-pq">0.0000</span>
+                        </div>
+                        <div class="flex justify-between py-1.5 border-b">
+                            <span class="text-slate-600">Varians Skor Total Tes (&sigma;<sub>T</sub><sup>2</sup>):</span>
+                            <span class="font-bold" id="rel-total-var">0.0000</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-2 italic">
+                            *Catatan Metodologis: Koefisien konsistensi internal ini mengukur estimasi keandalan instrumen, bukan bukti validitas secara langsung.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: STATISTIK HASIL BELAJAR -->
+        <section id="view-statistik" class="hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                <div class="border-b border-slate-200 pb-3">
+                    <h2 class="text-lg font-bold text-slate-800">Modul 8 — Deskripsi Statistik Hasil Belajar & Ketuntasan KKTP</h2>
+                    <p class="text-xs text-slate-500">Ringkasan tendensi sentral, variabilitas, dan analisis distribusi pencapaian siswa.</p>
+                </div>
+
+                <!-- Descriptive Grid -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+                    <div class="bg-slate-50 p-4 rounded-xl border">
+                        <p class="text-xs text-slate-500">Rata-rata (Mean / <span class="math-overline">X</span>)</p>
+                        <p class="text-2xl font-bold text-slate-800 mt-1" id="stat-mean">0.00</p>
+                    </div>
+                    <div class="bg-slate-50 p-4 rounded-xl border">
+                        <p class="text-xs text-slate-500">Median (Me)</p>
+                        <p class="text-2xl font-bold text-slate-800 mt-1" id="stat-median">0.00</p>
+                    </div>
+                    <div class="bg-slate-50 p-4 rounded-xl border">
+                        <p class="text-xs text-slate-500">Simpangan Baku (SD / &sigma;)</p>
+                        <p class="text-2xl font-bold text-slate-800 mt-1" id="stat-sd">0.00</p>
+                    </div>
+                    <div class="bg-slate-50 p-4 rounded-xl border">
+                        <p class="text-xs text-slate-500">Rentang Skor (Min &ndash; Maks)</p>
+                        <p class="text-xl font-bold text-slate-800 mt-1.5" id="stat-range">0 &ndash; 0</p>
+                    </div>
+                </div>
+
+                <!-- Histogram Visual Canvas/SVG -->
+                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                    <h3 class="font-bold text-slate-800 text-sm mb-4">Histogram Distribusi Frekuensi Nilai Siswa</h3>
+                    <div id="histogram-container" class="h-48 flex items-end justify-around border-b border-slate-300 pb-2 px-6 gap-2">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: VALIDITAS ISI (AIKEN'S V) -->
+        <section id="view-validitas-isi" class="hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="border-b border-slate-200 pb-3 flex flex-wrap justify-between items-center gap-3">
+                    <div class="space-y-2">
+                        <h2 class="text-lg font-bold text-slate-800">Modul 9 — Telaah Validitas Isi Ahli (Aiken’s V Index)</h2>
+                        <div class="text-xs text-slate-600 flex flex-wrap items-center gap-2">
+                            <span class="math-formula">
+                                <strong>Formula Aiken's V:</strong> &nbsp; <i>V</i> = 
+                                <span class="math-frac">
+                                    <span class="math-num">&sum;<i>s</i></span>
+                                    <span class="math-den"><i>n</i>(<i>c</i> &minus; 1)</span>
+                                </span>
+                                &nbsp; dengan &nbsp; <i>s</i> = <i>r</i> &minus; <i>l</i><sub>0</sub>
+                            </span>
+                            <span>(Skala Penilaian Validator 1&ndash;5)</span>
+                        </div>
+                    </div>
+                    <button onclick="calculateAikenV()" class="bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow">
+                        🧮 Hitung Indeks V Aiken
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-100 border-b border-slate-200 font-bold text-slate-700">
+                                <th class="p-2.5 text-center">No Soal</th>
+                                <th class="p-2.5 text-center">Rating Validator 1 (1&ndash;5)</th>
+                                <th class="p-2.5 text-center">Rating Validator 2 (1&ndash;5)</th>
+                                <th class="p-2.5 text-center">Rating Validator 3 (1&ndash;5)</th>
+                                <th class="p-2.5 text-center">Indeks Aiken's V</th>
+                                <th class="p-2.5 text-center">Kategori Validitas Isi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-aiken" class="divide-y divide-slate-200">
+                            <!-- Dynamic Content -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: REKOMENDASI AUTOMATIS -->
+        <section id="view-rekomendasi" class="hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="border-b border-slate-200 pb-3">
+                    <h2 class="text-lg font-bold text-slate-800">Modul 10 — Mesin Rekomendasi Automatis & Keputusan Guru</h2>
+                    <p class="text-xs text-slate-500">Rekomendasi terintegrasi dari gabungan Indeks Kesukaran (p), Daya Pembeda (D), dan Efektivitas Distraktor.</p>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-100 border-b border-slate-200 font-bold text-slate-700">
+                                <th class="p-3 text-center">No Soal</th>
+                                <th class="p-3">Ringkasan Statistik (p / D)</th>
+                                <th class="p-3">Rekomendasi Automatis Sistem</th>
+                                <th class="p-3">Pertimbangan Metodologis</th>
+                                <th class="p-3 text-center">Keputusan Akhir Guru</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-rekomendasi" class="divide-y divide-slate-200">
+                            <!-- Dynamic Content -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: LAPORAN AKADEMIK & PRINT -->
+        <section id="view-laporan" class="hidden space-y-6">
+            <div class="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6 card-box">
+                <div class="flex justify-between items-center border-b pb-4 no-print">
+                    <h2 class="text-lg font-bold text-slate-800">Modul 12 — Cetak Laporan Evaluasi Pembelajaran (A4)</h2>
+                    <button onclick="window.print()" class="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2 rounded-xl text-xs font-bold shadow flex items-center gap-2">
+                        🖨️ Cetak Dokumen Laporan (PDF)
+                    </button>
+                </div>
+
+                <!-- Print Sheet Header -->
+                <div class="text-center space-y-1 border-b-2 border-slate-800 pb-4">
+                    <h1 class="text-xl font-extrabold uppercase tracking-wide">LAPORAN ANALISIS BUTIR SOAL & EVALUASI ASESMEN</h1>
+                    <p class="text-sm font-bold text-slate-700 uppercase" id="rpt-sekolah-header">SMA NEGERI 1 AKADEMIKA</p>
+                    <p class="text-xs text-slate-600" id="rpt-meta-sub">Mata Pelajaran: Fisika Evaluatif • Kelas: XI MIPA 1 • Semester Ganjil / 2026-2027</p>
+                </div>
+
+                <!-- Executive Summary Box -->
+                <div class="grid grid-cols-2 gap-4 text-xs">
+                    <div class="p-3 bg-slate-50 rounded-xl border">
+                        <p class="font-bold text-slate-700 mb-1">Identitas Evaluator & Asesmen</p>
+                        <p>Guru Pengampu: <span id="rpt-guru" class="font-semibold">-</span></p>
+                        <p>Jenis / Bentuk Soal: <span id="rpt-jenis-bentuk" class="font-semibold">-</span></p>
+                        <p>Jumlah Peserta: <span id="rpt-n" class="font-semibold">0</span> Siswa</p>
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-xl border">
+                        <p class="font-bold text-slate-700 mb-1">Metrik Kualitas Instrumen</p>
+                        <p>Reliabilitas Tes (KR-20): <span id="rpt-rel" class="font-bold text-brand-700">0.00</span></p>
+                        <p>Rata-rata Nilai: <span id="rpt-mean" class="font-semibold">0.00</span></p>
+                        <p>Persentase Ketuntasan (KKTP <span id="rpt-kktp-val">75</span>): <span id="rpt-ketuntasan" class="font-semibold">0%</span></p>
+                    </div>
+                </div>
+
+                <!-- Summary Tables in Print LKP -->
+                <div>
+                    <h3 class="font-bold text-xs text-slate-800 mb-2">Rekapitulasi Kualitas Butir Soal</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-[10px]">
+                            <thead>
+                                <tr class="bg-slate-100 border font-bold">
+                                    <th class="p-1.5 border text-center">No</th>
+                                    <th class="p-1.5 border text-center">Indeks p</th>
+                                    <th class="p-1.5 border text-center">Kategori Kesukaran</th>
+                                    <th class="p-1.5 border text-center">Indeks D</th>
+                                    <th class="p-1.5 border text-center">Kategori Pembeda</th>
+                                    <th class="p-1.5 border">Rekomendasi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-report-rekap">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Signatures -->
+                <div class="grid grid-cols-2 pt-10 text-xs text-center">
+                    <div>
+                        <p>Mengetahui,</p>
+                        <p class="font-semibold">Kepala Sekolah</p>
+                        <div class="h-16"></div>
+                        <p id="rpt-kepsek-sign" class="font-bold underline">Dr. H. M. Yusuf, M.Pd.</p>
+                        <p id="rpt-nip-kepsek-sign" class="text-[10px] text-slate-500">NIP. 19780512 200312 1 002</p>
+                    </div>
+                    <div>
+                        <p id="rpt-date-place">Kota Akademika, 12 Oktober 2026</p>
+                        <p class="font-semibold">Guru Mata Pelajaran</p>
+                        <div class="h-16"></div>
+                        <p id="rpt-guru-sign" class="font-bold underline">Dr. M. Rahmad, M.Pd.</p>
+                        <p id="rpt-nip-guru-sign" class="text-[10px] text-slate-500">NIP. 19850410 201001 1 015</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: INSTRUMEN R&D MAGISTER -->
+        <section id="view-instrumen-rd" class="hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                <div class="border-b border-slate-200 pb-3">
+                    <h2 class="text-lg font-bold text-slate-800">Instrumen Validasi & Kepraktisan Penelitian R&D (Model ADDIE)</h2>
+                    <p class="text-xs text-slate-500">Kuesioner siap pakai untuk uji ahli media, ahli materi/psikometri, dan kepraktisan guru SMA.</p>
+                </div>
+
+                <div class="space-y-4 text-xs">
+                    <div class="p-4 bg-slate-50 rounded-xl border">
+                        <h3 class="font-bold text-slate-800 text-sm mb-2">1. Lembar Validasi Ahli Psikometri & Evaluasi</h3>
+                        <ul class="list-disc pl-5 space-y-1 text-slate-600">
+                            <li>Kepatuhan algoritma terhadap konvensi Classical Test Theory (Indeks p, Indeks D, KR-20, Alpha Cronbach).</li>
+                            <li>Ketepatan penanganan varians nol dan korelasi item-total terkoreksi.</li>
+                            <li>Transparansi batas ambang keputusan (thresholds).</li>
+                        </ul>
+                    </div>
+
+                    <div class="p-4 bg-slate-50 rounded-xl border">
+                        <h3 class="font-bold text-slate-800 text-sm mb-2">2. Lembar Uji Kepraktisan Guru (Usability Scale)</h3>
+                        <ul class="list-disc pl-5 space-y-1 text-slate-600">
+                            <li>Kemudahan impor data respon siswa via Excel / CSV.</li>
+                            <li>Kecepatan eksekusi analisis tanpa jaringan internet.</li>
+                            <li>Kejelasan Laporan Hasil Belajar yang dapat langsung dicetak untuk dokumen pertanggungjawaban.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Custom Modal Konfirmasi Reset Data (Tanpa window.confirm) -->
+    <div id="reset-confirm-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
+            <div class="flex items-center gap-3 text-rose-600">
+                <div class="bg-rose-100 p-2 rounded-full font-bold text-lg">⚠️</div>
+                <h3 class="font-bold text-slate-800 text-base">Konfirmasi Reset Data</h3>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                Apakah Anda yakin ingin menghapus seluruh data respon peserta didik saat ini dan memulai dari matriks kosong? Tindakan ini tidak dapat dibatalkan kecuali Anda telah mencadangkan file JSON.
+            </p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                    Batal
+                </button>
+                <button onclick="executeResetData()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow transition">
+                    Ya, Bersihkan Semua Data
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // GLOBAL STATE CONTAINER
+        const state = {
+            metadata: {
+                sekolah: "SMA Negeri 1 Akademika",
+                guru: "Dr. M. Rahmad, M.Pd.",
+                nipGuru: "19850410 201001 1 015",
+                kepsek: "Dr. H. M. Yusuf, M.Pd.",
+                nipKepsek: "19780512 200312 1 002",
+                kota: "Medan",
+                matpel: "Fisika Evaluatif",
+                kelas: "XI MIPA 1",
+                semester: "Ganjil / 2025-2026",
+                jenis: "STS",
+                kktp: 75,
+                tanggal: "2025-10-12",
+                bentuk: "PG"
+            },
+            config: {
+                k: 10,
+                upperLowerMethod: "27", // 27%, 33%, 50%
+                distractorThreshold: 5, // %
+            },
+            items: [], // Array of item configs: { no, type: 'PG'|'URAIAN', key: 'A', weight: 1, desc: '' }
+            students: [], // Array of students: { id: 'S01', name: 'Student 1', responses: ['A','B',...] }
+            aikenRatings: {} // Item no -> ratings [v1, v2, v3]
+        };
+
+        // INITIALIZATION ON LOAD
+        window.onload = function() {
+            populateMetadataInputs();
+            loadSampleData();
+            switchTab('dashboard');
+        };
+
+        // POPULATE & SYNC METADATA FUNCTIONS
+        function populateMetadataInputs() {
+            const m = state.metadata;
+            // Dashboard Inputs
+            document.getElementById('dash-input-sekolah').value = m.sekolah;
+            document.getElementById('dash-input-guru').value = m.guru;
+            document.getElementById('dash-input-matpel').value = m.matpel;
+            document.getElementById('dash-input-kelas').value = m.kelas;
+            document.getElementById('dash-input-semester').value = m.semester;
+            document.getElementById('dash-input-jenis').value = m.jenis;
+            document.getElementById('dash-input-kktp').value = m.kktp;
+            document.getElementById('dash-input-kepsek').value = m.kepsek;
+
+            // Identitas Tab Inputs
+            document.getElementById('meta-sekolah').value = m.sekolah;
+            document.getElementById('meta-guru').value = m.guru;
+            document.getElementById('meta-nip-guru').value = m.nipGuru;
+            document.getElementById('meta-kepsek').value = m.kepsek;
+            document.getElementById('meta-nip-kepsek').value = m.nipKepsek;
+            document.getElementById('meta-kota').value = m.kota;
+            document.getElementById('meta-matpel').value = m.matpel;
+            document.getElementById('meta-kelas').value = m.kelas;
+            document.getElementById('meta-semester').value = m.semester;
+            document.getElementById('meta-jenis').value = m.jenis;
+            document.getElementById('meta-kktp').value = m.kktp;
+            document.getElementById('meta-tanggal').value = m.tanggal;
+            document.getElementById('meta-bentuk').value = m.bentuk;
+
+            updateMetadataDisplay();
+        }
+
+        function syncMetadataFromDashboard() {
+            state.metadata.sekolah = document.getElementById('dash-input-sekolah').value;
+            state.metadata.guru = document.getElementById('dash-input-guru').value;
+            state.metadata.matpel = document.getElementById('dash-input-matpel').value;
+            state.metadata.kelas = document.getElementById('dash-input-kelas').value;
+            state.metadata.semester = document.getElementById('dash-input-semester').value;
+            state.metadata.jenis = document.getElementById('dash-input-jenis').value;
+            state.metadata.kktp = parseFloat(document.getElementById('dash-input-kktp').value) || 0;
+            state.metadata.kepsek = document.getElementById('dash-input-kepsek').value;
+
+            // Mirror to Identitas Tab
+            document.getElementById('meta-sekolah').value = state.metadata.sekolah;
+            document.getElementById('meta-guru').value = state.metadata.guru;
+            document.getElementById('meta-matpel').value = state.metadata.matpel;
+            document.getElementById('meta-kelas').value = state.metadata.kelas;
+            document.getElementById('meta-semester').value = state.metadata.semester;
+            document.getElementById('meta-jenis').value = state.metadata.jenis;
+            document.getElementById('meta-kktp').value = state.metadata.kktp;
+            document.getElementById('meta-kepsek').value = state.metadata.kepsek;
+
+            updateMetadataDisplay();
+            recalculateAllPsychometrics();
+        }
+
+        function syncMetadataFromIdentitas() {
+            state.metadata.sekolah = document.getElementById('meta-sekolah').value;
+            state.metadata.guru = document.getElementById('meta-guru').value;
+            state.metadata.nipGuru = document.getElementById('meta-nip-guru').value;
+            state.metadata.kepsek = document.getElementById('meta-kepsek').value;
+            state.metadata.nipKepsek = document.getElementById('meta-nip-kepsek').value;
+            state.metadata.kota = document.getElementById('meta-kota').value;
+            state.metadata.matpel = document.getElementById('meta-matpel').value;
+            state.metadata.kelas = document.getElementById('meta-kelas').value;
+            state.metadata.semester = document.getElementById('meta-semester').value;
+            state.metadata.jenis = document.getElementById('meta-jenis').value;
+            state.metadata.kktp = parseFloat(document.getElementById('meta-kktp').value) || 0;
+            state.metadata.tanggal = document.getElementById('meta-tanggal').value;
+
+            // Mirror to Dashboard Tab
+            document.getElementById('dash-input-sekolah').value = state.metadata.sekolah;
+            document.getElementById('dash-input-guru').value = state.metadata.guru;
+            document.getElementById('dash-input-matpel').value = state.metadata.matpel;
+            document.getElementById('dash-input-kelas').value = state.metadata.kelas;
+            document.getElementById('dash-input-semester').value = state.metadata.semester;
+            document.getElementById('dash-input-jenis').value = state.metadata.jenis;
+            document.getElementById('dash-input-kktp').value = state.metadata.kktp;
+            document.getElementById('dash-input-kepsek').value = state.metadata.kepsek;
+
+            updateMetadataDisplay();
+            recalculateAllPsychometrics();
+        }
+
+        function updateMetadataDisplay() {
+            const m = state.metadata;
+            const jenisLabels = {
+                'Formatif': 'Asesmen Formatif / Diagnostik',
+                'STS': 'Sumatif Tengah Semester (STS)',
+                'SAS': 'Sumatif Akhir Semester (SAS)',
+                'Ujian Sekolah': 'Ujian Sekolah / Asesmen Akhir'
+            };
+
+            document.getElementById('dash-jenis-badge').innerText = jenisLabels[m.jenis] || m.jenis;
+            document.getElementById('dash-matpel-title').innerText = `Analisis Asesmen: ${m.matpel || 'Mata Pelajaran'}`;
+            document.getElementById('dash-sekolah-sub').innerText = `${m.sekolah || 'Nama Sekolah'} • Kelas ${m.kelas || '-'} • Semester ${m.semester || '-'}`;
+            document.getElementById('dash-guru-sub').innerText = `Guru Pengampu: ${m.guru || '-'} • KKTP: ${m.kktp}`;
+        }
+
+        // TAB SWITCHING LOGIC
+        function switchTab(tabId) {
+            const tabs = ['dashboard', 'identitas', 'input-data', 'kesukaran', 'pembeda', 'distraktor', 'reliabilitas', 'statistik', 'validitas-isi', 'rekomendasi', 'laporan', 'instrumen-rd'];
+            tabs.forEach(t => {
+                const view = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`tab-${t}`);
+                if (view) view.classList.add('hidden');
+                if (btn) {
+                    btn.classList.remove('tab-active');
+                    btn.classList.add('text-slate-600');
+                }
+            });
+
+            const activeView = document.getElementById(`view-${tabId}`);
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            if (activeView) activeView.classList.remove('hidden');
+            if (activeBtn) {
+                activeBtn.classList.add('tab-active');
+                activeBtn.classList.remove('text-slate-600');
+            }
+
+            if (tabId === 'input-data') renderStudentMatrix();
+            recalculateAllPsychometrics();
+        }
+
+        // LOAD DEFAULT SAMPLE DATA FOR IMMEDIATE WORKING PREVIEW
+        function loadSampleData() {
+            state.config.k = 10;
+            state.items = [
+                { no: 1, type: 'PG', key: 'A', weight: 1, desc: 'Hukum Newton I' },
+                { no: 2, type: 'PG', key: 'B', weight: 1, desc: 'Gaya Gesek' },
+                { no: 3, type: 'PG', key: 'C', weight: 1, desc: 'Resultan Vektor' },
+                { no: 4, type: 'PG', key: 'D', weight: 1, desc: 'Usaha dan Energi' },
+                { no: 5, type: 'PG', key: 'E', weight: 1, desc: 'Momentum Impuls' },
+                { no: 6, type: 'PG', key: 'A', weight: 1, desc: 'Fluida Statis' },
+                { no: 7, type: 'PG', key: 'B', weight: 1, desc: 'Termodinamika' },
+                { no: 8, type: 'PG', key: 'C', weight: 1, desc: 'Gelombang Bunyi' },
+                { no: 9, type: 'PG', key: 'D', weight: 1, desc: 'Cermin dan Lensa' },
+                { no: 10, type: 'PG', key: 'A', weight: 1, desc: 'Listrik Statis' },
+            ];
+
+            const sampleResponses = [
+                ["A","B","C","D","E","A","B","C","D","A"], // S01 - 100%
+                ["A","B","C","D","E","A","B","C","D","B"], // S02 - 90%
+                ["A","B","C","D","E","A","B","C","A","C"], // S03 - 80%
+                ["A","B","C","D","E","A","C","C","D","A"], // S04 - 80%
+                ["A","B","C","D","A","A","B","A","D","A"], // S05 - 70%
+                ["A","B","C","A","E","A","B","C","B","A"], // S06 - 70%
+                ["A","B","A","D","E","B","B","C","D","A"], // S07 - 70%
+                ["A","C","C","D","E","A","B","C","D","E"], // S08 - 70%
+                ["B","B","C","D","A","A","B","D","D","A"], // S09 - 60%
+                ["A","B","D","D","E","C","A","C","E","A"], // S10 - 60%
+                ["A","A","C","B","E","A","B","E","D","B"], // S11 - 50%
+                ["B","C","D","E","A","B","C","D","E","A"], // S12 - 20%
+                ["C","D","E","A","B","C","D","E","A","B"], // S13 - 0%
+                ["A","B","C","D","E","A","B","C","D","A"], // S14 - 100%
+                ["B","B","C","D","E","A","B","C","D","A"]  // S15 - 90%
+            ];
+
+            state.students = sampleResponses.map((resp, idx) => ({
+                id: `S${(idx + 1).toString().padStart(2, '0')}`,
+                name: `Peserta Didik ${idx + 1}`,
+                responses: resp
+            }));
+
+            state.items.forEach(it => {
+                state.aikenRatings[it.no] = [4, 5, 4];
+            });
+
+            document.getElementById('cfg-jumlah-soal').value = state.config.k;
+            renderKeyWeightsTable();
+            renderStudentMatrix();
+            recalculateAllPsychometrics();
+            showNotification('Berhasil memuat contoh data benchmark CTT.', 'emerald');
+        }
+
+        function renderKeyWeightsTable() {
+            const tbody = document.getElementById('tbody-key-weights');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            state.items.forEach((item, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b hover:bg-slate-50";
+                tr.innerHTML = `
+                    <td class="p-2 text-center font-bold">${item.no}</td>
+                    <td class="p-2">
+                        <select onchange="updateItemType(${idx}, this.value)" class="border rounded p-1 text-xs">
+                            <option value="PG" ${item.type === 'PG' ? 'selected' : ''}>Pilihan Ganda (PG)</option>
+                            <option value="URAIAN" ${item.type === 'URAIAN' ? 'selected' : ''}>Soal Uraian</option>
+                        </select>
+                    </td>
+                    <td class="p-2">
+                        ${item.type === 'PG' ? 
+                            `<select onchange="updateItemKey(${idx}, this.value)" class="border rounded p-1 font-bold text-brand-700 text-xs">
+                                ${['A','B','C','D','E'].map(k => `<option value="${k}" ${item.key === k ? 'selected':''}>${k}</option>`).join('')}
+                            </select>` :
+                            `<input type="number" min="1" value="${item.weight}" onchange="updateItemWeight(${idx}, this.value)" class="w-16 border rounded p-1 text-xs">`
+                        }
+                    </td>
+                    <td class="p-2">
+                        <input type="number" min="1" value="${item.weight}" onchange="updateItemWeight(${idx}, this.value)" class="w-16 border rounded p-1 text-xs">
+                    </td>
+                    <td class="p-2">
+                        <input type="text" value="${item.desc || ''}" onchange="updateItemDesc(${idx}, this.value)" placeholder="Indikator Soal" class="w-full border rounded p-1 text-xs">
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateItemType(idx, val) { state.items[idx].type = val; renderKeyWeightsTable(); recalculateAllPsychometrics(); }
+        function updateItemKey(idx, val) { state.items[idx].key = val; renderStudentMatrix(); recalculateAllPsychometrics(); }
+        function updateItemWeight(idx, val) { state.items[idx].weight = parseFloat(val) || 1; renderStudentMatrix(); recalculateAllPsychometrics(); }
+        function updateItemDesc(idx, val) { state.items[idx].desc = val; }
+        function updatePembedaMethod(val) { state.config.upperLowerMethod = val; recalculateAllPsychometrics(); }
+        function updateDistractorThreshold(val) { state.config.distractorThreshold = parseFloat(val) || 5; recalculateAllPsychometrics(); }
+
+        function updateQuestionCountFromUI() {
+            const count = parseInt(document.getElementById('cfg-jumlah-soal').value) || 1;
+            state.config.k = count;
+            if (state.items.length < count) {
+                for (let i = state.items.length + 1; i <= count; i++) {
+                    state.items.push({ no: i, type: 'PG', key: 'A', weight: 1, desc: '' });
+                    state.students.forEach(s => s.responses.push('A'));
+                }
+            } else if (state.items.length > count) {
+                state.items = state.items.slice(0, count);
+                state.students.forEach(s => s.responses = s.responses.slice(0, count));
+            }
+            renderKeyWeightsTable();
+            renderStudentMatrix();
+            recalculateAllPsychometrics();
+            showNotification(`Jumlah butir soal berhasil disesuaikan menjadi ${count} butir.`, 'emerald');
+        }
+
+        function renderStudentMatrix() {
+            const headerRow = document.getElementById('matrix-header-row');
+            const tbody = document.getElementById('matrix-body');
+            if (!headerRow || !tbody) return;
+
+            headerRow.innerHTML = `
+                <th class="p-2.5 w-12 text-center">#</th>
+                <th class="p-2.5 min-w-[100px]">ID Peserta</th>
+                <th class="p-2.5 min-w-[160px]">Nama Peserta</th>
+                ${state.items.map(it => `<th class="p-2.5 text-center w-12">S${it.no}</th>`).join('')}
+                <th class="p-2.5 text-center min-w-[80px]">Skor Total</th>
+                <th class="p-2.5 text-center min-w-[80px]">Nilai (%)</th>
+                <th class="p-2.5 text-center w-16">Aksi</th>
+            `;
+
+            tbody.innerHTML = '';
+            state.students.forEach((s, sIdx) => {
+                const scoreObj = computeStudentScore(s.responses);
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50";
+                tr.innerHTML = `
+                    <td class="p-2 text-center text-slate-400 font-semibold">${sIdx + 1}</td>
+                    <td class="p-2"><input type="text" value="${s.id}" onchange="updateStudentId(${sIdx}, this.value)" class="w-full border rounded p-1 font-mono text-xs"></td>
+                    <td class="p-2"><input type="text" value="${s.name}" onchange="updateStudentName(${sIdx}, this.value)" class="w-full border rounded p-1 text-xs"></td>
+                    ${state.items.map((it, iIdx) => `
+                        <td class="p-1 text-center">
+                            <input type="text" value="${s.responses[iIdx] || ''}" onchange="updateStudentResponse(${sIdx}, ${iIdx}, this.value)" class="w-10 text-center uppercase border rounded p-1 font-bold ${s.responses[iIdx] === it.key ? 'text-emerald-700 bg-emerald-50' : 'text-slate-700'} text-xs">
+                        </td>
+                    `).join('')}
+                    <td class="p-2 text-center font-bold text-slate-800">${scoreObj.totalScore}</td>
+                    <td class="p-2 text-center font-bold ${scoreObj.percentage >= state.metadata.kktp ? 'text-emerald-600' : 'text-rose-600'}">${scoreObj.percentage.toFixed(1)}</td>
+                    <td class="p-2 text-center">
+                        <button onclick="removeStudent(${sIdx})" class="text-rose-500 hover:text-rose-700 font-bold text-base">&times;</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateStudentId(sIdx, val) { state.students[sIdx].id = val; }
+        function updateStudentName(sIdx, val) { state.students[sIdx].name = val; }
+        function updateStudentResponse(sIdx, iIdx, val) {
+            state.students[sIdx].responses[iIdx] = val.trim().toUpperCase();
+            renderStudentMatrix();
+            recalculateAllPsychometrics();
+        }
+        function addStudentRow() {
+            const nextNo = state.students.length + 1;
+            const newResp = state.items.map(() => 'A');
+            state.students.push({ id: `S${nextNo.toString().padStart(2, '0')}`, name: `Peserta ${nextNo}`, responses: newResp });
+            renderStudentMatrix();
+            recalculateAllPsychometrics();
+        }
+        function removeStudent(sIdx) {
+            state.students.splice(sIdx, 1);
+            renderStudentMatrix();
+            recalculateAllPsychometrics();
+        }
+
+        function computeStudentScore(responses) {
+            let totalScore = 0;
+            let maxPossible = 0;
+
+            state.items.forEach((item, idx) => {
+                const r = responses[idx];
+                maxPossible += item.weight;
+                if (item.type === 'PG') {
+                    if (r === item.key) totalScore += item.weight;
+                } else {
+                    const val = parseFloat(r) || 0;
+                    totalScore += Math.min(val, item.weight);
+                }
+            });
+
+            const percentage = maxPossible > 0 ? (totalScore / maxPossible) * 100 : 0;
+            return { totalScore, maxPossible, percentage };
+        }
+
+        // MAIN PSYCHOMETRIC RECALCULATION ROUTINE
+        function recalculateAllPsychometrics() {
+            const N = state.students.length;
+            const k = state.items.length;
+
+            document.getElementById('card-n-peserta').innerText = N;
+            document.getElementById('card-n-butir').innerText = k;
+            const pgCount = state.items.filter(i => i.type === 'PG').length;
+            const uraianCount = k - pgCount;
+            document.getElementById('card-tipe-soal-desc').innerText = `${pgCount} PG • ${uraianCount} Uraian`;
+
+            if (N === 0 || k === 0) {
+                document.getElementById('card-mean-nilai').innerText = "0.00";
+                document.getElementById('card-kktp-pass').innerText = `Ketuntasan KKTP (${state.metadata.kktp}): 0%`;
+                document.getElementById('card-reliabilitas').innerText = "0.000";
+                document.getElementById('card-reliabilitas-kat').innerText = "Belum ada data";
+                return;
+            }
+
+            const scores = state.students.map(s => computeStudentScore(s.responses));
+            const totalScores = scores.map(s => s.totalScore);
+            const percentageScores = scores.map(s => s.percentage);
+
+            const meanScore = mean(totalScores);
+            const meanPercentage = mean(percentageScores);
+            const varScore = sampleVariance(totalScores);
+
+            document.getElementById('card-mean-nilai').innerText = meanPercentage.toFixed(2);
+            
+            const passedCount = scores.filter(s => s.percentage >= state.metadata.kktp).length;
+            const passRate = ((passedCount / N) * 100).toFixed(1);
+            document.getElementById('card-kktp-pass').innerText = `Ketuntasan KKTP (${state.metadata.kktp}): ${passRate}% (${passedCount}/${N})`;
+
+            const itemStats = state.items.map((item, iIdx) => {
+                const itemScores = state.students.map(s => {
+                    const r = s.responses[iIdx];
+                    if (item.type === 'PG') return r === item.key ? item.weight : 0;
+                    return parseFloat(r) || 0;
+                });
+
+                const sumItemScore = itemScores.reduce((a, b) => a + b, 0);
+                const pValue = (sumItemScore / (N * item.weight));
+
+                const studentItemPairs = state.students.map((s, idx) => ({
+                    total: totalScores[idx],
+                    itemScore: itemScores[idx],
+                    resp: s.responses[iIdx]
+                })).sort((a, b) => b.total - a.total);
+
+                const fraction = parseInt(state.config.upperLowerMethod) / 100;
+                const groupSize = Math.max(1, Math.floor(N * fraction));
+
+                const upperGroup = studentItemPairs.slice(0, groupSize);
+                const lowerGroup = studentItemPairs.slice(N - groupSize);
+
+                const meanUpper = mean(upperGroup.map(g => g.itemScore)) / item.weight;
+                const meanLower = mean(lowerGroup.map(g => g.itemScore)) / item.weight;
+                const DIndex = meanUpper - meanLower;
+
+                const restScores = totalScores.map((tot, idx) => tot - itemScores[idx]);
+                const rCorrected = pearsonCorrelation(itemScores, restScores);
+
+                return {
+                    no: item.no,
+                    type: item.type,
+                    key: item.key,
+                    weight: item.weight,
+                    sumScore: sumItemScore,
+                    pValue,
+                    DIndex,
+                    rCorrected: isNaN(rCorrected) ? 0 : rCorrected,
+                    upperGroup,
+                    lowerGroup,
+                    itemScores
+                };
+            });
+
+            const itemVariances = itemStats.map(stat => sampleVariance(stat.itemScores));
+            const sumItemVariances = itemVariances.reduce((a, b) => a + b, 0);
+
+            let cronbachAlpha = 0;
+            if (k > 1 && varScore > 0) {
+                cronbachAlpha = (k / (k - 1)) * (1 - (sumItemVariances / varScore));
+            }
+
+            const pqSum = itemStats.reduce((acc, stat) => acc + (stat.pValue * (1 - stat.pValue)), 0);
+            let kr20 = 0;
+            if (k > 1 && varScore > 0) {
+                kr20 = (k / (k - 1)) * (1 - (pqSum / varScore));
+            }
+
+            document.getElementById('card-reliabilitas').innerText = kr20.toFixed(3);
+            document.getElementById('card-reliabilitas-kat').innerText = getReliabilityCategory(kr20);
+            
+            document.getElementById('rel-kr20-val').innerText = kr20.toFixed(3);
+            document.getElementById('rel-alpha-val').innerText = cronbachAlpha.toFixed(3);
+            document.getElementById('rel-category-badge').innerText = getReliabilityCategory(kr20);
+            document.getElementById('rel-k-items').innerText = k;
+            document.getElementById('rel-n-samples').innerText = N;
+            document.getElementById('rel-sum-var').innerText = sumItemVariances.toFixed(4);
+            document.getElementById('rel-sum-pq').innerText = pqSum.toFixed(4);
+            document.getElementById('rel-total-var').innerText = varScore.toFixed(4);
+
+            renderKesukaranTable(itemStats);
+            renderPembedaTable(itemStats);
+            renderDistractorModule(itemStats);
+            renderStatistikModule(percentageScores);
+            renderAikenTable();
+            renderRekomendasiTable(itemStats);
+            renderReportRekap(itemStats, kr20, meanPercentage, passRate);
+            renderDashboardCharts(itemStats);
+        }
+
+        function mean(arr) {
+            if (!arr || arr.length === 0) return 0;
+            return arr.reduce((a, b) => a + b, 0) / arr.length;
+        }
+
+        function sampleVariance(arr) {
+            if (!arr || arr.length <= 1) return 0;
+            const m = mean(arr);
+            const sumSq = arr.reduce((a, b) => a + Math.pow(b - m, 2), 0);
+            return sumSq / (arr.length - 1);
+        }
+
+        function pearsonCorrelation(x, y) {
+            const n = x.length;
+            if (n <= 1) return 0;
+            const mx = mean(x);
+            const my = mean(y);
+            let num = 0, denX = 0, denY = 0;
+            for (let i = 0; i < n; i++) {
+                const dx = x[i] - mx;
+                const dy = y[i] - my;
+                num += dx * dy;
+                denX += dx * dx;
+                denY += dy * dy;
+            }
+            if (denX === 0 || denY === 0) return 0;
+            return num / Math.sqrt(denX * denY);
+        }
+
+        function getReliabilityCategory(r) {
+            if (r >= 0.80) return "Sangat Tinggi";
+            if (r >= 0.60) return "Tinggi";
+            if (r >= 0.40) return "Sedang";
+            if (r >= 0.20) return "Rendah";
+            return "Sangat Rendah";
+        }
+
+        function renderKesukaranTable(itemStats) {
+            const tbody = document.getElementById('tbody-kesukaran');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            itemStats.forEach(stat => {
+                let kat = "Sedang";
+                let badgeColor = "bg-emerald-100 text-emerald-800";
+                if (stat.pValue <= 0.30) { kat = "Sukar"; badgeColor = "bg-rose-100 text-rose-800"; }
+                else if (stat.pValue >= 0.71) { kat = "Mudah"; badgeColor = "bg-sky-100 text-sky-800"; }
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50";
+                tr.innerHTML = `
+                    <td class="p-3 text-center font-bold">${stat.no}</td>
+                    <td class="p-3">${stat.type}</td>
+                    <td class="p-3 text-center">${state.students.length}</td>
+                    <td class="p-3 text-center font-mono">${stat.sumScore}</td>
+                    <td class="p-3 text-center font-bold font-mono text-brand-700">${stat.pValue.toFixed(3)}</td>
+                    <td class="p-3 text-center"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${badgeColor}">${kat}</span></td>
+                    <td class="p-3 text-slate-600">${
+                        kat === 'Sukar' ? 'Soal menantang, pastikan tidak ada jebakan tak perlu.' :
+                        kat === 'Mudah' ? 'Soal terlampau mudah, baik untuk apersepsi/diagnostik.' :
+                        'Tingkat kesukaran ideal untuk asesmen sumatif.'
+                    }</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderPembedaTable(itemStats) {
+            const tbody = document.getElementById('tbody-pembeda');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            itemStats.forEach(stat => {
+                let kat = "Cukup";
+                let badgeColor = "bg-amber-100 text-amber-800";
+                if (stat.DIndex >= 0.30) { kat = "Baik / Diterima"; badgeColor = "bg-emerald-100 text-emerald-800"; }
+                else if (stat.DIndex < 0.20) { kat = "Buruk / Buang"; badgeColor = "bg-rose-100 text-rose-800"; }
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50";
+                tr.innerHTML = `
+                    <td class="p-3 text-center font-bold">${stat.no}</td>
+                    <td class="p-3 text-center font-mono">${(mean(stat.upperGroup.map(g=>g.itemScore))/stat.weight).toFixed(2)}</td>
+                    <td class="p-3 text-center font-mono">${(mean(stat.lowerGroup.map(g=>g.itemScore))/stat.weight).toFixed(2)}</td>
+                    <td class="p-3 text-center font-bold font-mono text-brand-700">${stat.DIndex.toFixed(3)}</td>
+                    <td class="p-3 text-center"><span class="px-2 py-1 rounded-full text-xs font-bold ${badgeColor}">${kat}</span></td>
+                    <td class="p-3 text-center font-mono font-bold">${stat.rCorrected.toFixed(3)}</td>
+                    <td class="p-3 font-semibold ${stat.DIndex >= 0.20 ? 'text-emerald-700' : 'text-rose-600'}">
+                        ${stat.DIndex >= 0.30 ? 'Dapat Membedakan Kelompok Tinggi & Rendah' : stat.DIndex >= 0.20 ? 'Perlu Perbaikan Kecil' : 'Kurang Membedakan / Perlu Buang'}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderDistractorModule(itemStats) {
+            const container = document.getElementById('distractor-cards-container');
+            if (!container) return;
+            container.innerHTML = '';
+
+            itemStats.filter(s => s.type === 'PG').forEach(stat => {
+                const N = state.students.length;
+                const counts = { 'A':0, 'B':0, 'C':0, 'D':0, 'E':0 };
+                state.students.forEach(s => {
+                    const r = s.responses[stat.no - 1];
+                    if (counts[r] !== undefined) counts[r]++;
+                });
+
+                const card = document.createElement('div');
+                card.className = "border border-slate-200 rounded-2xl p-4 bg-slate-50 space-y-3";
+                card.innerHTML = `
+                    <div class="flex justify-between items-center border-b pb-2">
+                        <span class="font-bold text-sm text-slate-800">Soal Nomor ${stat.no} (Kunci: <span class="text-brand-700 font-extrabold">${stat.key}</span>)</span>
+                        <span class="text-xs text-slate-500">Respon Valid: ${N} Siswa</span>
+                    </div>
+                    <div class="grid grid-cols-5 gap-2 text-center text-xs">
+                        ${['A','B','C','D','E'].map(opt => {
+                            const cnt = counts[opt];
+                            const pct = ((cnt / N) * 100).toFixed(1);
+                            const isKey = opt === stat.key;
+                            const isEffective = isKey || parseFloat(pct) >= state.config.distractorThreshold;
+                            return `
+                                <div class="p-2 rounded-xl border ${isKey ? 'bg-emerald-100 border-emerald-300 font-bold' : isEffective ? 'bg-white' : 'bg-rose-50 border-rose-200 text-rose-700'}">
+                                    <p class="font-bold text-sm">${opt} ${isKey ? '🔑' : ''}</p>
+                                    <p class="text-slate-600">${cnt} siswa</p>
+                                    <p class="font-mono mt-1">${pct}%</p>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function renderStatistikModule(percentageScores) {
+            document.getElementById('stat-mean').innerText = mean(percentageScores).toFixed(2);
+            document.getElementById('stat-median').innerText = median(percentageScores).toFixed(2);
+            document.getElementById('stat-sd').innerText = Math.sqrt(sampleVariance(percentageScores)).toFixed(2);
+            document.getElementById('stat-range').innerHTML = `${Math.min(...percentageScores).toFixed(1)} &ndash; ${Math.max(...percentageScores).toFixed(1)}`;
+
+            const histContainer = document.getElementById('histogram-container');
+            if (!histContainer) return;
+            histContainer.innerHTML = '';
+
+            const bins = [0, 0, 0, 0, 0];
+            percentageScores.forEach(pct => {
+                if (pct <= 20) bins[0]++;
+                else if (pct <= 40) bins[1]++;
+                else if (pct <= 60) bins[2]++;
+                else if (pct <= 80) bins[3]++;
+                else bins[4]++;
+            });
+
+            const maxBin = Math.max(...bins, 1);
+            const binLabels = ["0–20%", "21–40%", "41–60%", "61–80%", "81–100%"];
+
+            bins.forEach((cnt, idx) => {
+                const heightPct = (cnt / maxBin) * 100;
+                const col = document.createElement('div');
+                col.className = "flex flex-col items-center flex-1 h-full justify-end";
+                col.innerHTML = `
+                    <span class="text-xs font-bold mb-1 text-slate-700">${cnt}</span>
+                    <div class="w-full max-w-[60px] bg-brand-600 rounded-t-lg transition-all" style="height: ${Math.max(8, heightPct)}%"></div>
+                    <span class="text-[10px] text-slate-500 mt-2 font-medium">${binLabels[idx]}</span>
+                `;
+                histContainer.appendChild(col);
+            });
+        }
+
+        function median(arr) {
+            if (arr.length === 0) return 0;
+            const s = [...arr].sort((a,b)=>a-b);
+            const mid = Math.floor(s.length / 2);
+            return s.length % 2 !== 0 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+        }
+
+        function renderAikenTable() {
+            const tbody = document.getElementById('tbody-aiken');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            state.items.forEach(item => {
+                const ratings = state.aikenRatings[item.no] || [4, 5, 4];
+                const V = computeAikenVVal(ratings, 5);
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50";
+                tr.innerHTML = `
+                    <td class="p-2.5 text-center font-bold">${item.no}</td>
+                    <td class="p-2.5 text-center"><input type="number" min="1" max="5" value="${ratings[0]}" onchange="updateAikenVal(${item.no}, 0, this.value)" class="w-12 text-center border rounded p-1"></td>
+                    <td class="p-2.5 text-center"><input type="number" min="1" max="5" value="${ratings[1]}" onchange="updateAikenVal(${item.no}, 1, this.value)" class="w-12 text-center border rounded p-1"></td>
+                    <td class="p-2.5 text-center"><input type="number" min="1" max="5" value="${ratings[2]}" onchange="updateAikenVal(${item.no}, 2, this.value)" class="w-12 text-center border rounded p-1"></td>
+                    <td class="p-2.5 text-center font-bold font-mono text-brand-700">${V.toFixed(3)}</td>
+                    <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-bold ${V >= 0.6 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${V >= 0.6 ? 'Valid Isi Tinggi' : 'Revisi Isi'}</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function computeAikenVVal(ratings, maxCategory = 5) {
+            const n = ratings.length;
+            const lo = 1;
+            const sumS = ratings.reduce((acc, r) => acc + (r - lo), 0);
+            return sumS / (n * (maxCategory - lo));
+        }
+
+        function updateAikenVal(itemNo, valIdx, val) {
+            if (!state.aikenRatings[itemNo]) state.aikenRatings[itemNo] = [4,4,4];
+            state.aikenRatings[itemNo][valIdx] = Math.min(5, Math.max(1, parseInt(val) || 1));
+            renderAikenTable();
+        }
+
+        function calculateAikenV() {
+            renderAikenTable();
+            showNotification("Perhitungan Indeks V Aiken berhasil diperbarui.", "emerald");
+        }
+
+        function renderRekomendasiTable(itemStats) {
+            const tbody = document.getElementById('tbody-rekomendasi');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            itemStats.forEach(stat => {
+                let rec = "Pertahankan";
+                let color = "bg-emerald-100 text-emerald-800";
+                let reason = "Karakteristik psikometrik memenuhi standar kriteria CTT.";
+
+                if (stat.DIndex < 0.20) {
+                    rec = "Revisi / Buang";
+                    color = "bg-rose-100 text-rose-800";
+                    reason = "Daya pembeda rendah (D < 0.20). Pilihan jawaban atau kunci perlu direvisi.";
+                } else if (stat.pValue < 0.20 || stat.pValue > 0.80) {
+                    rec = "Revisi";
+                    color = "bg-amber-100 text-amber-800";
+                    reason = "Tingkat kesukaran terlampau ekstrim (Sangat Sukar atau Sangat Mudah).";
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50";
+                tr.innerHTML = `
+                    <td class="p-3 text-center font-bold">${stat.no}</td>
+                    <td class="p-3 font-mono">p = ${stat.pValue.toFixed(2)} | D = ${stat.DIndex.toFixed(2)}</td>
+                    <td class="p-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${color}">${rec}</span></td>
+                    <td class="p-3 text-slate-600">${reason}</td>
+                    <td class="p-3 text-center">
+                        <select class="border rounded p-1 text-xs font-bold">
+                            <option value="Diterima" ${rec==='Pertahankan'?'selected':''}>Diterima</option>
+                            <option value="Revisi" ${rec==='Revisi'?'selected':''}>Direvisi</option>
+                            <option value="Dibuang" ${rec==='Revisi / Buang'?'selected':''}>Dibuang</option>
+                        </select>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderReportRekap(itemStats, kr20, meanPercentage, passRate) {
+            const m = state.metadata;
+            document.getElementById('rpt-sekolah-header').innerText = (m.sekolah || "NAMA SEKOLAH").toUpperCase();
+            document.getElementById('rpt-meta-sub').innerText = `Mata Pelajaran: ${m.matpel || '-'} • Kelas: ${m.kelas || '-'} • Semester: ${m.semester || '-'}`;
+            document.getElementById('rpt-guru').innerText = m.guru || '-';
+            document.getElementById('rpt-jenis-bentuk').innerText = `${m.jenis} (${m.bentuk})`;
+            document.getElementById('rpt-n').innerText = state.students.length;
+            document.getElementById('rpt-rel').innerText = `${kr20.toFixed(3)} (${getReliabilityCategory(kr20)})`;
+            document.getElementById('rpt-mean').innerText = meanPercentage.toFixed(2);
+            document.getElementById('rpt-kktp-val').innerText = m.kktp;
+            document.getElementById('rpt-ketuntasan').innerText = `${passRate}%`;
+            
+            document.getElementById('rpt-kepsek-sign').innerText = m.kepsek || '-';
+            document.getElementById('rpt-nip-kepsek-sign').innerText = m.nipKepsek ? `NIP. ${m.nipKepsek}` : '';
+            document.getElementById('rpt-guru-sign').innerText = m.guru || '-';
+            document.getElementById('rpt-nip-guru-sign').innerText = m.nipGuru ? `NIP. ${m.nipGuru}` : '';
+
+            // Format Tanggal Indonesia
+            let formattedDate = m.tanggal;
+            if (m.tanggal) {
+                const dateObj = new Date(m.tanggal);
+                if (!isNaN(dateObj)) {
+                    formattedDate = dateObj.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+                }
+            }
+            document.getElementById('rpt-date-place').innerText = `${m.kota || 'Kota'}, ${formattedDate}`;
+
+            const tbody = document.getElementById('tbody-report-rekap');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            itemStats.forEach(stat => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b";
+                tr.innerHTML = `
+                    <td class="p-1.5 border text-center font-bold">${stat.no}</td>
+                    <td class="p-1.5 border text-center font-mono">${stat.pValue.toFixed(2)}</td>
+                    <td class="p-1.5 border text-center">${stat.pValue <= 0.3 ? 'Sukar' : stat.pValue >= 0.71 ? 'Mudah' : 'Sedang'}</td>
+                    <td class="p-1.5 border text-center font-mono">${stat.DIndex.toFixed(2)}</td>
+                    <td class="p-1.5 border text-center">${stat.DIndex >= 0.3 ? 'Baik' : stat.DIndex >= 0.2 ? 'Cukup' : 'Buruk'}</td>
+                    <td class="p-1.5 border font-semibold">${stat.DIndex >= 0.2 ? 'Pertahankan' : 'Revisi / Buang'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderDashboardCharts(itemStats) {
+            const kesContainer = document.getElementById('chart-kesukaran-container');
+            const pemContainer = document.getElementById('chart-pembeda-container');
+            if (!kesContainer || !pemContainer) return;
+
+            kesContainer.innerHTML = '';
+            pemContainer.innerHTML = '';
+
+            const countsKes = { Sukar:0, Sedang:0, Mudah:0 };
+            const countsPem = { Buruk:0, Cukup:0, Baik:0 };
+
+            itemStats.forEach(s => {
+                if (s.pValue <= 0.30) countsKes.Sukar++;
+                else if (s.pValue >= 0.71) countsKes.Mudah++;
+                else countsKes.Sedang++;
+
+                if (s.DIndex >= 0.30) countsPem.Baik++;
+                else if (s.DIndex >= 0.20) countsPem.Cukup++;
+                else countsPem.Buruk++;
+            });
+
+            const maxKes = Math.max(...Object.values(countsKes), 1);
+            const maxPem = Math.max(...Object.values(countsPem), 1);
+
+            [
+                { label: 'Sukar', cnt: countsKes.Sukar, color: 'bg-rose-400' },
+                { label: 'Sedang', cnt: countsKes.Sedang, color: 'bg-emerald-400' },
+                { label: 'Mudah', cnt: countsKes.Mudah, color: 'bg-sky-400' }
+            ].forEach(b => {
+                const col = document.createElement('div');
+                col.className = "flex flex-col items-center flex-1 justify-end h-full";
+                col.innerHTML = `
+                    <span class="text-xs font-bold text-slate-700 mb-1">${b.cnt}</span>
+                    <div class="w-12 ${b.color} rounded-t-lg transition-all" style="height: ${Math.max(4, (b.cnt / maxKes) * 85)}%"></div>
+                    <span class="text-[10px] text-slate-500 mt-2 font-semibold">${b.label}</span>
+                `;
+                kesContainer.appendChild(col);
+            });
+
+            [
+                { label: 'Buruk', cnt: countsPem.Buruk, color: 'bg-rose-500' },
+                { label: 'Cukup', cnt: countsPem.Cukup, color: 'bg-amber-400' },
+                { label: 'Baik', cnt: countsPem.Baik, color: 'bg-emerald-500' }
+            ].forEach(b => {
+                const col = document.createElement('div');
+                col.className = "flex flex-col items-center flex-1 justify-end h-full";
+                col.innerHTML = `
+                    <span class="text-xs font-bold text-slate-700 mb-1">${b.cnt}</span>
+                    <div class="w-12 ${b.color} rounded-t-lg transition-all" style="height: ${Math.max(4, (b.cnt / maxPem) * 85)}%"></div>
+                    <span class="text-[10px] text-slate-500 mt-2 font-semibold">${b.label}</span>
+                `;
+                pemContainer.appendChild(col);
+            });
+        }
+
+        function runMathematicalTestSuite() {
+            const testResults = [];
+
+            const sampleArray = [10, 20, 30, 40, 50];
+            const calculatedMean = mean(sampleArray);
+            const calculatedVar = sampleVariance(sampleArray);
+            const pass1 = Math.abs(calculatedMean - 30) < 0.0001 && Math.abs(calculatedVar - 250) < 0.0001;
+            testResults.push({ id: 'T01', desc: 'Uji Mean & Sample Variance', expected: 'Mean=30, Var=250', actual: `Mean=${calculatedMean}, Var=${calculatedVar}`, pass: pass1 });
+
+            const perfectScores = [1, 1, 1, 1, 1];
+            const pValPerfect = mean(perfectScores);
+            const pass2 = Math.abs(pValPerfect - 1.0) < 0.0001;
+            testResults.push({ id: 'T02', desc: 'Uji Indeks p Jawaban Benar Semua', expected: '1.000', actual: pValPerfect.toFixed(3), pass: pass2 });
+
+            const zeroVarArray = [5, 5, 5, 5];
+            const varZero = sampleVariance(zeroVarArray);
+            const pass3 = varZero === 0;
+            testResults.push({ id: 'T03', desc: 'Uji Penanganan Varians Nol', expected: '0.000', actual: varZero.toFixed(3), pass: pass3 });
+
+            const modalHtml = `
+                <div id="test-suite-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
+                    <div class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl">
+                        <div class="flex justify-between items-center border-b pb-3">
+                            <h3 class="font-bold text-slate-800 text-base">🧪 Hasil Pengujian Matematis Algoritma CTT</h3>
+                            <button onclick="document.getElementById('test-suite-modal').remove()" class="text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
+                        </div>
+                        <div class="space-y-2 text-xs">
+                            ${testResults.map(t => `
+                                <div class="p-3 border rounded-xl flex justify-between items-center ${t.pass ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}">
+                                    <div>
+                                        <p class="font-bold text-slate-800">[${t.id}] ${t.desc}</p>
+                                        <p class="text-slate-500">Diharapkan: ${t.expected} | Hasil: ${t.actual}</p>
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-full font-bold ${t.pass ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">${t.pass ? 'LULUS' : 'GAGAL'}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <button onclick="document.getElementById('test-suite-modal').remove()" class="w-full bg-slate-800 text-white py-2 rounded-xl text-xs font-bold">Tutup Modal Pengujian</button>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+        }
+
+        function exportProjectJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
+            const dlAnchor = document.createElement('a');
+            dlAnchor.setAttribute("href", dataStr);
+            dlAnchor.setAttribute("download", `CTT_Project_${(state.metadata.matpel || 'Asesmen').replace(/\s+/g, '_')}.json`);
+            document.body.appendChild(dlAnchor);
+            dlAnchor.click();
+            dlAnchor.remove();
+        }
+
+        function importProjectJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const loadedState = JSON.parse(e.target.result);
+                    Object.assign(state, loadedState);
+                    populateMetadataInputs();
+                    renderKeyWeightsTable();
+                    renderStudentMatrix();
+                    recalculateAllPsychometrics();
+                    showNotification("Proyek CTT berhasil dipulihkan dari JSON.", "emerald");
+                } catch (err) {
+                    showNotification("File JSON tidak valid.", "rose");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function downloadCSVTemplate() {
+            let csv = "ID,Nama,S01,S02,S03,S04,S05,S06,S07,S08,S09,S10\n";
+            csv += "S01,Peserta 1,A,B,C,D,E,A,B,C,D,A\n";
+            csv += "S02,Peserta 2,A,B,C,D,E,A,B,C,D,B\n";
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('href', url);
+            a.setAttribute('download', 'Template_Input_CTT.csv');
+            a.click();
+        }
+
+        function exportCSVData() {
+            let csv = `ID,Nama,${state.items.map(i=>`S${i.no}`).join(',')}\n`;
+            state.students.forEach(s => {
+                csv += `${s.id},${s.name},${s.responses.join(',')}\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('href', url);
+            a.setAttribute('download', `Respon_Peserta_${state.metadata.matpel || 'Data'}.csv`);
+            a.click();
+        }
+
+        function importCSVData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const lines = e.target.result.split('\n').filter(l => l.trim().length > 0);
+                if (lines.length <= 1) return;
+
+                const newStudents = [];
+                for (let i = 1; i < lines.length; i++) {
+                    const cols = lines[i].split(',').map(c => c.trim());
+                    if (cols.length >= 3) {
+                        newStudents.push({
+                            id: cols[0],
+                            name: cols[1],
+                            responses: cols.slice(2, 2 + state.config.k)
+                        });
+                    }
+                }
+                if (newStudents.length > 0) {
+                    state.students = newStudents;
+                    renderStudentMatrix();
+                    recalculateAllPsychometrics();
+                    showNotification(`Berhasil mengimpor ${newStudents.length} siswa dari CSV.`, "emerald");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function processPastedMatrix() {
+            const raw = document.getElementById('paste-matrix-input').value;
+            if (!raw.trim()) return;
+            const lines = raw.trim().split('\n');
+            const newStudents = [];
+            lines.forEach(line => {
+                const cols = line.split('\t').map(c => c.trim());
+                if (cols.length >= 3) {
+                    newStudents.push({
+                        id: cols[0],
+                        name: cols[1],
+                        responses: cols.slice(2, 2 + state.config.k)
+                    });
+                }
+            });
+            if (newStudents.length > 0) {
+                state.students = newStudents;
+                renderStudentMatrix();
+                recalculateAllPsychometrics();
+                showNotification(`Berhasil memproses ${newStudents.length} baris data tempel.`, "emerald");
+            }
+        }
+
+        function showNotification(text, type) {
+            const banner = document.getElementById('notification-banner');
+            const bannerText = document.getElementById('notification-text');
+            if (!banner || !bannerText) return;
+
+            bannerText.innerText = text;
+            banner.className = `p-4 rounded-xl border flex items-center justify-between text-sm transition-all shadow-sm ${type==='emerald'?'bg-emerald-50 border-emerald-200 text-emerald-800':'bg-rose-50 border-rose-200 text-rose-800'}`;
+            banner.classList.remove('hidden');
+            setTimeout(() => banner.classList.add('hidden'), 4000);
+        }
+
+        function closeNotification() {
+            document.getElementById('notification-banner').classList.add('hidden');
+        }
+
+        // CUSTOM MODAL RESET FUNCTIONS (Tanpa window.confirm)
+        function openResetModal() {
+            document.getElementById('reset-confirm-modal').classList.remove('hidden');
+        }
+
+        function closeResetModal() {
+            document.getElementById('reset-confirm-modal').classList.add('hidden');
+        }
+
+        function executeResetData() {
+            state.students = [];
+            renderStudentMatrix();
+            recalculateAllPsychometrics();
+            closeResetModal();
+            showNotification("Seluruh data respon peserta didik telah dibersihkan.", "rose");
+        }
+
+        function handleBentukSoalChange() {
+            state.metadata.bentuk = document.getElementById('meta-bentuk').value;
+            recalculateAllPsychometrics();
+        }
+    </script>
+</body>
+</html>
